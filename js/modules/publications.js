@@ -1,3 +1,50 @@
+const PUBLICATION_MODULES = [
+  'tabs/publications/journals-sci.html',
+  'tabs/publications/journals-scopus.html',
+  'tabs/publications/journals-working.html',
+  'tabs/publications/conferences-international.html',
+  'tabs/publications/conference-national.html',
+  'tabs/publications/codes.html',
+  'tabs/publications/dissertation.html'
+];
+
+export async function loadPublicationModules() {
+  const pubSection = document.getElementById('publications');
+  const listContainer = document.getElementById('publications-list');
+  if (!pubSection || !listContainer) return;
+
+  // Avoid duplicating cards if the user switches away and back to Publications
+  if (listContainer.dataset.loaded === 'true') {
+    updatePublicationCounts();
+    selectPublicationType('journals');
+    return;
+  }
+
+  try {
+    const htmlChunks = await Promise.all(
+      PUBLICATION_MODULES.map(async (url) => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
+        return res.text();
+      })
+    );
+
+    listContainer.innerHTML = htmlChunks.join('\n');
+    listContainer.dataset.loaded = 'true';
+
+    // Ensure non-journal items start hidden before initial filter/sort
+    listContainer
+      .querySelectorAll('.conf-item, .code-item, .dissertation-item')
+      .forEach((item) => (item.style.display = 'none'));
+
+    updatePublicationCounts();
+    selectPublicationType('journals');
+  } catch (err) {
+    console.error('Error loading publication modules:', err);
+    listContainer.innerHTML = '<p class="desc">Unable to load publications right now.</p>';
+  }
+}
+
 export function filterItems(sectionId, filterGroup, evt) {
   const section = document.getElementById(sectionId);
   if (!section) return;
@@ -40,7 +87,8 @@ export function sortProjectsByYear() {
 
 export function sortPublicationsByYear() {
   const pubSection = document.getElementById('publications');
-  if (!pubSection) return;
+  const listContainer = document.getElementById('publications-list') || pubSection;
+  if (!pubSection || !listContainer) return;
 
   const pubCards = Array.from(pubSection.querySelectorAll('.pub-item'));
 
@@ -68,7 +116,7 @@ export function sortPublicationsByYear() {
     return getTime(b) - getTime(a);
   });
 
-  pubCards.forEach((card) => pubSection.appendChild(card));
+  pubCards.forEach((card) => listContainer.appendChild(card));
 }
 
 export function updatePublicationCounts() {

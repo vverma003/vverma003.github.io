@@ -1,8 +1,15 @@
 import { loadScholarMetrics } from './modules/metrics.js';
-import { updatePublicationCounts, sortPublicationsByYear, sortProjectsByYear } from './modules/publications.js';
-import { initResearchThemeView, setCachedPublicationsHTML, setCachedProjectsHTML } from './modules/research.js';
+import {
+  loadPublicationModules,
+  sortProjectsByYear
+} from './modules/publications.js';
+import {
+  initResearchThemeView,
+  setCachedPublicationsHTML,
+  setCachedProjectsHTML
+} from './modules/research.js';
 
-export function loadTab(tabName, evt) {
+export async function loadTab(tabName, evt) {
   const contentArea = document.getElementById('content-area');
   const navTabs = document.getElementById('nav-tabs');
 
@@ -27,30 +34,28 @@ export function loadTab(tabName, evt) {
     history.pushState({ tab: tabName }, '', `#${tabName}`);
   }
 
-  fetch(`tabs/${tabName}.html`)
-    .then((response) => {
-      if (!response.ok) throw new Error(`Could not load tabs/${tabName}.html`);
-      return response.text();
-    })
-    .then((html) => {
-      contentArea.innerHTML = html;
+  try {
+    const response = await fetch(`tabs/${tabName}.html`);
+    if (!response.ok) throw new Error(`Could not load tabs/${tabName}.html`);
+    const html = await response.text();
 
-      if (tabName === 'about') {
-        setTimeout(loadScholarMetrics, 50);
-      } else if (tabName === 'publications') {
-        setCachedPublicationsHTML(html);
-        updatePublicationCounts();
-        sortPublicationsByYear();
-      } else if (tabName === 'projects') {
-        setCachedProjectsHTML(html);
-        sortProjectsByYear();
-      } else if (tabName === 'research') {
-        initResearchThemeView('public-transport');
-      }
-    })
-    .catch((err) => {
-      contentArea.innerHTML = `<div class="card"><p style="color:#ef4444;">Error loading tab: ${err.message}</p></div>`;
-    });
+    contentArea.innerHTML = html;
+
+    if (tabName === 'about') {
+      setTimeout(loadScholarMetrics, 50);
+    } else if (tabName === 'publications') {
+      await loadPublicationModules();
+      // Cache the populated HTML (with all modular cards) for other views like Research
+      setCachedPublicationsHTML(contentArea.innerHTML);
+    } else if (tabName === 'projects') {
+      setCachedProjectsHTML(html);
+      sortProjectsByYear();
+    } else if (tabName === 'research') {
+      initResearchThemeView('public-transport');
+    }
+  } catch (err) {
+    contentArea.innerHTML = `<div class="card"><p style="color:#ef4444;">Error loading tab: ${err.message}</p></div>`;
+  }
 }
 
 export function handleHashNavigation() {
