@@ -1,13 +1,14 @@
 import { loadScholarMetrics } from './modules/metrics.js';
 import {
-  loadPublicationModules,
-  sortProjectsByYear
+  loadProjectModules,
+  loadPublicationModules
 } from './modules/publications.js';
 import {
   initResearchThemeView,
   setCachedPublicationsHTML,
   setCachedProjectsHTML
 } from './modules/research.js';
+import { updateBlogCounts } from './modules/blog.js';
 
 export async function loadTab(tabName, evt) {
   const contentArea = document.getElementById('content-area');
@@ -48,8 +49,10 @@ export async function loadTab(tabName, evt) {
       // Cache the populated HTML (with all modular cards) for other views like Research
       setCachedPublicationsHTML(contentArea.innerHTML);
     } else if (tabName === 'projects') {
-      setCachedProjectsHTML(html);
-      sortProjectsByYear();
+      await loadProjectModules();
+      setCachedProjectsHTML(contentArea.innerHTML);
+    } else if (tabName === 'blog') {
+      updateBlogCounts();
     } else if (tabName === 'research') {
       initResearchThemeView('public-transport');
     }

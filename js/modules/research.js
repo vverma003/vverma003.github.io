@@ -1,3 +1,5 @@
+import { initProjectSlideshows } from './publications.js';
+
 let cachedPublicationsHTML = null;
 let cachedProjectsHTML = null;
 
@@ -67,6 +69,7 @@ function renderThemeCards(themeKey) {
       clone.style.display = 'block';
       projectsList.appendChild(clone);
     });
+    initProjectSlideshows(projectsList);
   } else {
     projectsGroup.style.display = 'none';
   }

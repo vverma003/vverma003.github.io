@@ -20,6 +20,24 @@ export function filterBlogs(category, evt) {
   section.querySelectorAll('.blog-card').forEach((card) => {
     card.style.display = category === 'all' || card.getAttribute('data-category') === category ? 'block' : 'none';
   });
+
+  updateBlogCounts(section);
+}
+
+export function updateBlogCounts(section = document.getElementById('blog')) {
+  if (!section) return;
+
+  const cards = Array.from(section.querySelectorAll('.blog-card'));
+  const counts = {
+    all: cards.length,
+    transportation: cards.filter((card) => card.dataset.category === 'transportation').length,
+    'prospective-candidate': cards.filter((card) => card.dataset.category === 'prospective-candidate').length
+  };
+
+  Object.entries(counts).forEach(([filter, count]) => {
+    const countElement = document.getElementById(`count-blogs-${filter}`);
+    if (countElement) countElement.textContent = `(${count})`;
+  });
 }
 
 export function toggleUpvote(postId) {
