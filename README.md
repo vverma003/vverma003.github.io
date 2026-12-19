@@ -158,10 +158,8 @@ For a manual run, configure/install the Python dependencies used by the workflow
 and execute `python update_metrics.py` from the repository root.
 
 Google Scholar may block automated requests or return a CAPTCHA. The updater
-tries a keyless public profile request and then `scholarly`; it uses only free
-tools and requires no API key or paid service. If Google blocks both methods,
-the workflow preserves `metrics.json` and completes successfully rather than
-overwriting it with partial data or sending a failed-job notification.
+uses the free, keyless `scholarly` package, but automated access is not
+guaranteed and Google can intermittently reject GitHub-hosted runners.
 
 ## Local development
 
