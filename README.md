@@ -157,12 +157,11 @@ modules are loaded.
 For a manual run, configure/install the Python dependencies used by the workflow
 and execute `python update_metrics.py` from the repository root.
 
-Google Scholar may block automated requests or return a CAPTCHA. For a more
-reliable scheduled update, create a SerpAPI account, add `SCHOLAR_SERPAPI_KEY`
-as a repository Actions secret, and run the workflow again. The updater uses
-SerpAPI automatically when that secret is present and otherwise uses `scholarly`.
-An update is only written after the citations, h-index, and i10-index values
-have all been read successfully.
+Google Scholar may block automated requests or return a CAPTCHA. The updater
+tries a keyless public profile request and then `scholarly`; it uses only free
+tools and requires no API key or paid service. If Google blocks both methods,
+the workflow preserves `metrics.json` and completes successfully rather than
+overwriting it with partial data or sending a failed-job notification.
 
 ## Local development
 

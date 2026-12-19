@@ -1,89 +1,59 @@
 # scripts/update_scholar_metrics.py
 
-import json
-import os
-import sys
-from pathlib import Path
 import datetime
+import json
+import re
+import sys
+import time
+from pathlib import Path
 
 import requests
+from bs4 import BeautifulSoup
 
-# ---- CONFIGURATION ----
-# Google Scholar author ID
 AUTHOR_ID = "uMwPCy0AAAAJ"
-
-# Location to store the JSON inside the repo
 OUTPUT_PATH = Path("metrics.json")
-# ------------------------
 
 
-def fetch_scholar_metrics(author_id: str):
-    """Fetch total citations, h-index, and i10-index for a Scholar author."""
+def fetch_scholar_profile(author_id):
+    url = f"https://scholar.google.com/citations?user={author_id}&hl=en"
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+        )
+    }
+    response = requests.get(url, headers=headers, timeout=60)
+    response.raise_for_status()
+
+    soup = BeautifulSoup(response.text, "html.parser")
+    values = [
+        int(re.sub(r"[^\d]", "", node.get_text(" ", strip=True)))
+        for node in soup.select("td.gsc_rsb_std")
+        if re.search(r"\d", node.get_text(" ", strip=True))
+    ]
+    if len(values) < 6:
+        raise RuntimeError("Google Scholar profile response did not contain metrics")
+
+    # Google displays All and Since columns. The All values are first.
+    return {
+        "citations": values[0],
+        "hIndex": values[2],
+        "i10Index": values[4],
+    }
+
+
+def fetch_scholarly(author_id):
     from scholarly import scholarly
 
     author = scholarly.search_author_id(author_id)
-    author = scholarly.fill(author)  # populate full data
-
-    cites = author.get("citedby", None)
-    indices = author.get("hindex", None)
-    i10 = author.get("i10index", None)
-
+    author = scholarly.fill(author)
     metrics = {
-        "citations": cites,
-        "hIndex": indices,
-        "i10Index": i10,
+        "citations": author.get("citedby"),
+        "hIndex": author.get("hindex"),
+        "i10Index": author.get("i10index"),
     }
+    require_metrics(metrics)
     return metrics
-
-
-def fetch_scholar_metrics_via_serpapi(author_id: str, api_key: str):
-    """Fetch metrics through SerpAPI when a key is configured."""
-    response = requests.get(
-        "https://serpapi.com/search.json",
-        params={
-            "engine": "google_scholar_author",
-            "author_id": author_id,
-            "api_key": api_key,
-        },
-        timeout=60,
-    )
-    response.raise_for_status()
-    data = response.json()
-    if "error" in data:
-        raise RuntimeError(f"SerpAPI error: {data['error']}")
-
-    cited_by = data.get("cited_by", {})
-    table = cited_by.get("table", []) if isinstance(cited_by, dict) else []
-
-    if table:
-        # SerpAPI commonly returns one summary row keyed by citations,
-        # h_index, and i10_index. Older/name-based responses are supported too.
-        row = table[0]
-        if isinstance(row, dict):
-            values = {
-                "citations": row.get("citations", {}).get("all"),
-                "hIndex": row.get("h_index", {}).get("all"),
-                "i10Index": row.get("i10_index", {}).get("all"),
-            }
-            if all(value is not None for value in values.values()):
-                return values
-
-            values = {}
-            for named_row in table:
-                name = str(named_row.get("name", "")).lower().replace(" ", "")
-                if name == "citations":
-                    values["citations"] = named_row.get("citations", {}).get("all")
-                elif name in ("h-index", "h_index"):
-                    values["hIndex"] = (
-                        named_row.get("h_index", named_row.get("h-index", {})).get("all")
-                    )
-                elif name in ("i10-index", "i10_index"):
-                    values["i10Index"] = (
-                        named_row.get("i10_index", named_row.get("i10-index", {})).get("all")
-                    )
-            return values
-
-    raise RuntimeError("SerpAPI response did not contain a recognized cited_by table")
 
 
 def require_metrics(metrics):
@@ -94,29 +64,32 @@ def require_metrics(metrics):
 
 
 def main():
-    serpapi_key = os.getenv("SCHOLAR_SERPAPI_KEY")
-    try:
-        if serpapi_key:
-            metrics = fetch_scholar_metrics_via_serpapi(AUTHOR_ID, serpapi_key)
-        else:
-            metrics = fetch_scholar_metrics(AUTHOR_ID)
-        require_metrics(metrics)
-    except Exception as exc:
-        print(f"ERROR: Google Scholar metrics update failed: {exc}", file=sys.stderr)
-        raise
+    methods = (
+        ("direct profile", lambda: fetch_scholar_profile(AUTHOR_ID)),
+        ("scholarly", lambda: fetch_scholarly(AUTHOR_ID)),
+    )
 
-    # Add updatedAt field in ISO format (UTC)
-    metrics["updatedAt"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    for name, method in methods:
+        try:
+            metrics = method()
+            require_metrics(metrics)
+            metrics["updatedAt"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+            OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with OUTPUT_PATH.open("w", encoding="utf-8") as f:
+                json.dump(metrics, f, ensure_ascii=False, indent=2)
+            print(f"Wrote metrics using {name}:")
+            print(json.dumps(metrics, indent=2))
+            return 0
+        except Exception as exc:
+            print(f"WARNING: {name} metrics update failed: {exc}", file=sys.stderr)
+            time.sleep(2)
 
-    # Ensure parent directory exists
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with OUTPUT_PATH.open("w", encoding="utf-8") as f:
-        json.dump(metrics, f, ensure_ascii=False, indent=2)
-
-    print(f"Wrote metrics to {OUTPUT_PATH.resolve()}:")
-    print(json.dumps(metrics, indent=2))
+    print(
+        "WARNING: Google Scholar blocked or unavailable; existing metrics.json was preserved.",
+        file=sys.stderr,
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
