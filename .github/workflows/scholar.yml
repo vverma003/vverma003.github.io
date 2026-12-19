@@ -9,17 +9,21 @@ on:
 jobs:
   update-metrics:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: scholar-metrics
+      cancel-in-progress: false
     permissions:
       contents: write # Grants permission to commit back to the repository
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install dependencies
         run: |
@@ -28,13 +32,17 @@ jobs:
 
       - name: Fetch Scholar Data
         run: python update_metrics.py
+        env:
+          SCHOLAR_SERPAPI_KEY: ${{ secrets.SCHOLAR_SERPAPI_KEY }}
 
       - name: Commit and push changes
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add metrics.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto-update scholar metrics" && git push)
-
-      - name: Install dependencies
-        run: pip install requests
+          if git diff --quiet -- metrics.json; then
+            echo "metrics.json unchanged"
+          else
+            git add metrics.json
+            git commit -m "chore: auto-update scholar metrics"
+            git push
+          fi
