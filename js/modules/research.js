@@ -2,7 +2,8 @@ import {
   initProjectSlideshows,
   loadProjectGalleries,
   PUBLICATION_MODULES,
-  PROJECT_MODULES
+  PROJECT_MODULES,
+  sortTabCards
 } from './publications.js';
 import { composeTabDocument } from './content-loader.js';
 
@@ -36,6 +37,7 @@ export async function initResearchThemeView(themeKey) {
 async function loadResearchSourceCache(baseUrl, listId, moduleUrls, setCache, label) {
   try {
     const doc = await composeTabDocument(baseUrl, listId, moduleUrls);
+    sortTabCards(doc, label);
     if (listId === 'projects-list') {
       await loadProjectGalleries(doc, false);
     }
@@ -53,14 +55,6 @@ export function filterResearchTheme(themeKey, evt) {
   if (evt) evt.currentTarget.classList.add('active');
 
   renderThemeCards(themeKey);
-}
-
-export function setCachedPublicationsHTML(html) {
-  cachedPublicationsHTML = html;
-}
-
-export function setCachedProjectsHTML(html) {
-  cachedProjectsHTML = html;
 }
 
 function renderThemeCards(themeKey) {

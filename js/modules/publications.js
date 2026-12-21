@@ -21,7 +21,7 @@ export async function loadProjectModules() {
   if (!projectSection || !listContainer) return;
 
   if (listContainer.dataset.loaded === 'true') {
-    sortProjectsByYear();
+    sortTabCards(document, 'projects');
     filterItems('projects', 'all');
     updateProjectCounts();
     return;
@@ -32,7 +32,7 @@ export async function loadProjectModules() {
 
     listContainer.innerHTML = htmlChunks.join('\n');
     listContainer.dataset.loaded = 'true';
-    sortProjectsByYear();
+    sortTabCards(document, 'projects');
     filterItems('projects', 'all');
     updateProjectCounts();
     await loadProjectGalleries();
@@ -220,9 +220,9 @@ export function filterItems(sectionId, filterGroup, evt) {
   });
 }
 
-export function sortProjectsByYear() {
-  const projectSection = document.getElementById('projects');
-  const listContainer = document.getElementById('projects-list') || projectSection;
+export function sortProjectsByYear(root = document) {
+  const projectSection = root.getElementById ? root.getElementById('projects') : root;
+  const listContainer = (root.getElementById ? root.getElementById('projects-list') : null) || projectSection;
   if (!projectSection || !listContainer) return;
 
   const projectCards = Array.from(projectSection.querySelectorAll('.project-item'));
@@ -248,9 +248,9 @@ export function sortProjectsByYear() {
   projectCards.forEach((card) => listContainer.appendChild(card));
 }
 
-export function sortPublicationsByYear() {
-  const pubSection = document.getElementById('publications');
-  const listContainer = document.getElementById('publications-list') || pubSection;
+export function sortPublicationsByYear(root = document) {
+  const pubSection = root.getElementById ? root.getElementById('publications') : root;
+  const listContainer = (root.getElementById ? root.getElementById('publications-list') : null) || pubSection;
   if (!pubSection || !listContainer) return;
 
   const pubCards = Array.from(pubSection.querySelectorAll('.pub-item'));
@@ -280,6 +280,14 @@ export function sortPublicationsByYear() {
   });
 
   pubCards.forEach((card) => listContainer.appendChild(card));
+}
+
+export function sortTabCards(root = document, tabName) {
+  if (tabName === 'projects') {
+    sortProjectsByYear(root);
+  } else if (tabName === 'publications') {
+    sortPublicationsByYear(root);
+  }
 }
 
 export function updatePublicationCounts() {
@@ -344,7 +352,7 @@ export function selectPublicationType(type, evt) {
     allPubs.forEach((pub) => {
       pub.style.display = pub.getAttribute('data-type') === type ? 'block' : 'none';
     });
-    sortPublicationsByYear();
+    sortTabCards(document, 'publications');
   }
 }
 
@@ -362,7 +370,7 @@ export function filterJournals(scope, evt) {
     item.style.display = scope === 'all' || item.getAttribute('data-scope') === scope ? 'block' : 'none';
   });
 
-  sortPublicationsByYear();
+  sortTabCards(document, 'publications');
 }
 
 export function filterConferences(scope, evt) {
@@ -379,5 +387,5 @@ export function filterConferences(scope, evt) {
     item.style.display = scope === 'all' || item.getAttribute('data-scope') === scope ? 'block' : 'none';
   });
 
-  sortPublicationsByYear();
+  sortTabCards(document, 'publications');
 }
