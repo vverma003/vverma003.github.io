@@ -1,4 +1,6 @@
-const PUBLICATION_MODULES = [
+import { fetchHtmlModules } from './content-loader.js';
+
+export const PUBLICATION_MODULES = [
   'tabs/publications/journals-sci.html',
   'tabs/publications/journals-scopus.html',
   'tabs/publications/journals-working.html',
@@ -8,7 +10,7 @@ const PUBLICATION_MODULES = [
   'tabs/publications/dissertation.html'
 ];
 
-const PROJECT_MODULES = [
+export const PROJECT_MODULES = [
   'tabs/projects/academic.html',
   'tabs/projects/industry.html'
 ];
@@ -26,13 +28,7 @@ export async function loadProjectModules() {
   }
 
   try {
-    const htmlChunks = await Promise.all(
-      PROJECT_MODULES.map(async (url) => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
-        return res.text();
-      })
-    );
+    const htmlChunks = await fetchHtmlModules(PROJECT_MODULES);
 
     listContainer.innerHTML = htmlChunks.join('\n');
     listContainer.dataset.loaded = 'true';
@@ -60,8 +56,8 @@ export function updateProjectCounts() {
   });
 }
 
-export async function loadProjectGalleries() {
-  const projectCards = document.querySelectorAll('.project-item[data-project-folder]');
+export async function loadProjectGalleries(root = document, initializeSlideshows = true) {
+  const projectCards = root.querySelectorAll('.project-item[data-project-folder]');
 
   await Promise.all(Array.from(projectCards).map(async (card) => {
     const folder = card.dataset.projectFolder;
@@ -75,21 +71,22 @@ export async function loadProjectGalleries() {
       const items = await response.json();
       if (!Array.isArray(items) || items.length === 0) return;
 
-      const slideshow = document.createElement('div');
+      const ownerDocument = card.ownerDocument;
+      const slideshow = ownerDocument.createElement('div');
       slideshow.className = 'project-slideshow';
 
       items.forEach((item, index) => {
-        const slide = document.createElement('figure');
+        const slide = ownerDocument.createElement('figure');
         slide.className = `project-slide${index === 0 ? ' active' : ''}`;
 
-        const image = document.createElement('img');
+        const image = ownerDocument.createElement('img');
         image.src = `${folder}/${encodeURI(item.src)}`;
         image.alt = item.alt || item.caption || '';
         image.loading = 'lazy';
         slide.appendChild(image);
 
         if (item.caption) {
-          const caption = document.createElement('figcaption');
+          const caption = ownerDocument.createElement('figcaption');
           caption.textContent = item.caption;
           slide.appendChild(caption);
         }
@@ -99,7 +96,7 @@ export async function loadProjectGalleries() {
 
       gallery.replaceChildren(slideshow);
       gallery.classList.add('has-items');
-      initProjectSlideshows(gallery);
+      if (initializeSlideshows) initProjectSlideshows(gallery);
     } catch (err) {
       console.warn(`Unable to load project gallery from ${folder}`, err);
     }
@@ -144,22 +141,27 @@ export function initProjectSlideshows(root = document) {
     };
 
     if (slides.length > 1) {
-      const dots = document.createElement('div');
-      dots.className = 'project-slide-dots';
-      slides.forEach((_, index) => {
-        const dot = document.createElement('button');
-        dot.type = 'button';
-        dot.className = `project-slide-dot${index === 0 ? ' active' : ''}`;
-        dot.setAttribute('aria-label', `Show project image ${index + 1}`);
-        dot.setAttribute('aria-current', index === 0 ? 'true' : 'false');
+      let dots = slideshow.querySelector('.project-slide-dots');
+      if (!dots) {
+        dots = document.createElement('div');
+        dots.className = 'project-slide-dots';
+        slides.forEach((_, index) => {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = `project-slide-dot${index === 0 ? ' active' : ''}`;
+          dot.setAttribute('aria-label', `Show project image ${index + 1}`);
+          dot.setAttribute('aria-current', index === 0 ? 'true' : 'false');
+          dots.appendChild(dot);
+        });
+        slideshow.append(dots);
+      }
+
+      dots.querySelectorAll('.project-slide-dot').forEach((dot, index) => {
         dot.addEventListener('click', () => {
           showSlide(index);
           startTimer();
         });
-        dots.appendChild(dot);
       });
-
-      slideshow.append(dots);
     }
 
     gallery.addEventListener('mouseenter', () => window.clearInterval(timer));
@@ -183,13 +185,7 @@ export async function loadPublicationModules() {
   }
 
   try {
-    const htmlChunks = await Promise.all(
-      PUBLICATION_MODULES.map(async (url) => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
-        return res.text();
-      })
-    );
+    const htmlChunks = await fetchHtmlModules(PUBLICATION_MODULES);
 
     listContainer.innerHTML = htmlChunks.join('\n');
     listContainer.dataset.loaded = 'true';

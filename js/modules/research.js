@@ -1,28 +1,48 @@
-import { initProjectSlideshows } from './publications.js';
+import {
+  initProjectSlideshows,
+  loadProjectGalleries,
+  PUBLICATION_MODULES,
+  PROJECT_MODULES
+} from './publications.js';
+import { composeTabDocument } from './content-loader.js';
 
 let cachedPublicationsHTML = null;
 let cachedProjectsHTML = null;
 
 export async function initResearchThemeView(themeKey) {
   if (!cachedPublicationsHTML) {
-    try {
-      const res = await fetch('tabs/publications.html');
-      cachedPublicationsHTML = await res.text();
-    } catch (e) {
-      console.error('Error prefetching publications:', e);
-    }
+    await loadResearchSourceCache(
+      'tabs/publications.html',
+      'publications-list',
+      PUBLICATION_MODULES,
+      (html) => { cachedPublicationsHTML = html; },
+      'publications'
+    );
   }
 
   if (!cachedProjectsHTML) {
-    try {
-      const res = await fetch('tabs/projects.html');
-      cachedProjectsHTML = await res.text();
-    } catch (e) {
-      console.error('Error prefetching projects:', e);
-    }
+    await loadResearchSourceCache(
+      'tabs/projects.html',
+      'projects-list',
+      PROJECT_MODULES,
+      (html) => { cachedProjectsHTML = html; },
+      'projects'
+    );
   }
 
   renderThemeCards(themeKey);
+}
+
+async function loadResearchSourceCache(baseUrl, listId, moduleUrls, setCache, label) {
+  try {
+    const doc = await composeTabDocument(baseUrl, listId, moduleUrls);
+    if (listId === 'projects-list') {
+      await loadProjectGalleries(doc, false);
+    }
+    setCache(doc.documentElement.outerHTML);
+  } catch (e) {
+    console.error(`Error prefetching ${label}:`, e);
+  }
 }
 
 export function filterResearchTheme(themeKey, evt) {
