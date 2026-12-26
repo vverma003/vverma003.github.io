@@ -1,4 +1,4 @@
-import { setupMobileMenu, setupModalAccessibility, setupContactForm, openModal, closeModal, closeModalOutside } from './modules/ui.js';
+import { setupMobileMenu, setupModalAccessibility, setupContactForm, openModal, openVideoModal, closeModal, closeModalOutside } from './modules/ui.js';
 import { loadScholarMetrics } from './modules/metrics.js';
 import { 
   filterItems, 
@@ -17,6 +17,7 @@ import { loadTab, handleHashNavigation } from './router.js';
 Object.assign(window, {
   loadTab,
   openModal,
+  openVideoModal,
   closeModal,
   closeModalOutside,
   filterItems,

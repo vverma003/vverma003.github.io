@@ -250,3 +250,52 @@
     font-size: 0.85rem;
   }
 }
+
+/* Inline YouTube Play Button & Video Modal */
+.youtube-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #ff3b3b;
+  font-size: 1.15rem;
+  line-height: 1;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.2rem;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.youtube-play-btn:hover {
+  transform: scale(1.18);
+  filter: brightness(1.15);
+}
+
+.video-modal-container {
+  max-width: 900px;
+  width: 92vw;
+}
+
+.video-modal-body {
+  padding: 0;
+  overflow: hidden;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+  background: #000;
+}
+
+.video-embed-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.video-embed-wrapper iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}

@@ -24,9 +24,33 @@ export function openModal(modalId) {
   }
 }
 
+export function openVideoModal(embedUrl, title = 'Video Presentation', watchUrl = '') {
+  const titleEl = document.getElementById('video-modal-title');
+  const iframe = document.getElementById('video-modal-iframe');
+  const externalLink = document.getElementById('video-modal-external');
+
+  if (titleEl) {
+    titleEl.innerHTML = `<i class="fa-brands fa-youtube" style="color: #ff0000;"></i> `;
+    titleEl.appendChild(document.createTextNode(title));
+  }
+  if (iframe) {
+    iframe.src = embedUrl;
+  }
+  if (externalLink) {
+    externalLink.href = watchUrl || embedUrl;
+    externalLink.style.display = watchUrl || embedUrl ? 'flex' : 'none';
+  }
+
+  openModal('video-modal');
+}
+
 export function closeModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) {
+    if (modalId === 'video-modal') {
+      const iframe = document.getElementById('video-modal-iframe');
+      if (iframe) iframe.src = '';
+    }
     modal.style.display = 'none';
     const anyOpen = Array.from(document.querySelectorAll('.modal-overlay'))
       .some((m) => m.style.display === 'flex');
