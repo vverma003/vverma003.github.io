@@ -1,4 +1,5 @@
 import { fetchHtmlModules } from './content-loader.js';
+import { openLightbox } from './ui.js';
 
 export const PUBLICATION_MODULES = [
   'tabs/publications/journals-sci.html',
@@ -15,27 +16,27 @@ export const PROJECT_MODULES = [
   'tabs/projects/industry.html'
 ];
 
+let cachedProjectModulesHtml = null;
+let cachedPublicationModulesHtml = null;
+const projectGalleryCache = new Map();
+
 export async function loadProjectModules() {
   const projectSection = document.getElementById('projects');
   const listContainer = document.getElementById('projects-list');
   if (!projectSection || !listContainer) return;
 
-  if (listContainer.dataset.loaded === 'true') {
-    sortTabCards(document, 'projects');
-    filterItems('projects', 'all');
-    updateProjectCounts();
-    return;
-  }
-
   try {
-    const htmlChunks = await fetchHtmlModules(PROJECT_MODULES);
+    if (!cachedProjectModulesHtml) {
+      const htmlChunks = await fetchHtmlModules(PROJECT_MODULES);
+      cachedProjectModulesHtml = htmlChunks.join('\n');
+    }
 
-    listContainer.innerHTML = htmlChunks.join('\n');
+    listContainer.innerHTML = cachedProjectModulesHtml;
     listContainer.dataset.loaded = 'true';
     sortTabCards(document, 'projects');
     filterItems('projects', 'all');
     updateProjectCounts();
-    await loadProjectGalleries();
+    loadProjectGalleries(listContainer, true);
   } catch (err) {
     console.error('Error loading project modules:', err);
     listContainer.innerHTML = '<p class="desc">Unable to load projects right now.</p>';
@@ -56,6 +57,14 @@ export function updateProjectCounts() {
   });
 }
 
+function ensureSlideLoaded(slide) {
+  if (!slide) return;
+  const img = slide.querySelector('img[data-src]');
+  if (!img) return;
+  img.src = img.dataset.src;
+  img.removeAttribute('data-src');
+}
+
 export async function loadProjectGalleries(root = document, initializeSlideshows = true) {
   const projectCards = root.querySelectorAll('.project-item[data-project-folder]');
 
@@ -65,10 +74,13 @@ export async function loadProjectGalleries(root = document, initializeSlideshows
     if (!folder || !gallery) return;
 
     try {
-      const response = await fetch(`${folder}/index.json`);
-      if (!response.ok) return;
-
-      const items = await response.json();
+      let items = projectGalleryCache.get(folder);
+      if (!items) {
+        const response = await fetch(`${folder}/index.json`);
+        if (!response.ok) return;
+        items = await response.json();
+        projectGalleryCache.set(folder, items);
+      }
       if (!Array.isArray(items) || items.length === 0) return;
 
       const ownerDocument = card.ownerDocument;
@@ -79,11 +91,21 @@ export async function loadProjectGalleries(root = document, initializeSlideshows
         const slide = ownerDocument.createElement('figure');
         slide.className = `project-slide${index === 0 ? ' active' : ''}`;
 
+        const media = ownerDocument.createElement('div');
+        media.className = 'project-slide-media';
+
         const image = ownerDocument.createElement('img');
-        image.src = `${folder}/${encodeURI(item.src)}`;
+        const srcUrl = `${folder}/${encodeURI(item.src)}`;
+        if (index === 0) {
+          image.src = srcUrl;
+        } else {
+          image.dataset.src = srcUrl;
+        }
         image.alt = item.alt || item.caption || '';
         image.loading = 'lazy';
-        slide.appendChild(image);
+        image.decoding = 'async';
+        media.appendChild(image);
+        slide.appendChild(media);
 
         if (item.caption) {
           const caption = ownerDocument.createElement('figcaption');
@@ -123,8 +145,23 @@ export function initProjectSlideshows(root = document) {
     let activeIndex = 0;
     let timer;
 
+    const getLightboxItems = () => slides.map((slide) => {
+      const img = slide.querySelector('img');
+      const cap = slide.querySelector('figcaption');
+      return {
+        src: img ? (img.getAttribute('src') || img.dataset.src || '') : '',
+        alt: img ? img.getAttribute('alt') : '',
+        caption: cap ? cap.textContent : ''
+      };
+    });
+
     const showSlide = (index) => {
       activeIndex = (index + slides.length) % slides.length;
+      ensureSlideLoaded(slides[activeIndex]);
+      if (slides.length > 1) {
+        ensureSlideLoaded(slides[(activeIndex + 1) % slides.length]);
+      }
+
       slides.forEach((slide, slideIndex) => {
         slide.classList.toggle('active', slideIndex === activeIndex);
       });
@@ -137,10 +174,53 @@ export function initProjectSlideshows(root = document) {
     const startTimer = () => {
       if (slides.length < 2) return;
       window.clearInterval(timer);
-      timer = window.setInterval(() => showSlide(activeIndex + 1), 5000);
+      timer = window.setInterval(() => {
+        if (!gallery.isConnected) {
+          window.clearInterval(timer);
+          return;
+        }
+        showSlide(activeIndex + 1);
+      }, 5000);
     };
 
+    slides.forEach((slide, index) => {
+      const img = slide.querySelector('img');
+      const media = slide.querySelector('.project-slide-media') || slide;
+
+      // Place magnifier directly on each image's own top-right corner
+      let zoomBtn = media.querySelector('.project-zoom-btn');
+      if (!zoomBtn) {
+        zoomBtn = document.createElement('button');
+        zoomBtn.type = 'button';
+        zoomBtn.className = 'project-zoom-btn';
+        zoomBtn.setAttribute('aria-label', 'Zoom project image');
+        zoomBtn.title = 'View larger image';
+        zoomBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass-plus"></i>';
+        media.appendChild(zoomBtn);
+      }
+
+      zoomBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.clearInterval(timer);
+        ensureSlideLoaded(slide);
+        openLightbox(getLightboxItems(), index);
+      });
+
+      if (img) {
+        img.classList.add('zoomable-img');
+        img.title = 'Click to enlarge';
+        img.addEventListener('click', () => {
+          window.clearInterval(timer);
+          ensureSlideLoaded(slide);
+          openLightbox(getLightboxItems(), index);
+        });
+      }
+    });
+
     if (slides.length > 1) {
+      // Preload slide 2 lazily once slide 1 is in place
+      ensureSlideLoaded(slides[1]);
+
       let dots = slideshow.querySelector('.project-slide-dots');
       if (!dots) {
         dots = document.createElement('div');
@@ -177,17 +257,13 @@ export async function loadPublicationModules() {
   const listContainer = document.getElementById('publications-list');
   if (!pubSection || !listContainer) return;
 
-  // Avoid duplicating cards if the user switches away and back to Publications
-  if (listContainer.dataset.loaded === 'true') {
-    updatePublicationCounts();
-    selectPublicationType('journals');
-    return;
-  }
-
   try {
-    const htmlChunks = await fetchHtmlModules(PUBLICATION_MODULES);
+    if (!cachedPublicationModulesHtml) {
+      const htmlChunks = await fetchHtmlModules(PUBLICATION_MODULES);
+      cachedPublicationModulesHtml = htmlChunks.join('\n');
+    }
 
-    listContainer.innerHTML = htmlChunks.join('\n');
+    listContainer.innerHTML = cachedPublicationModulesHtml;
     listContainer.dataset.loaded = 'true';
 
     // Ensure non-journal items start hidden before initial filter/sort

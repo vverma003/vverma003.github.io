@@ -105,7 +105,7 @@
   </aside>
 
   <!-- Modal Container for CV -->
-  <div id="cv-modal" class="modal-overlay" onclick="closeModalOutside(event, 'cv-modal')">
+  <div id="cv-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Curriculum Vitae" onclick="closeModalOutside(event, 'cv-modal')">
     <div class="modal-container cv-modal-container">
       <div class="modal-header">
         <div class="modal-title">
@@ -115,12 +115,32 @@
           <a href="assets/CV_V.Verma.pdf" download class="modal-download-btn" title="Download PDF">
             <i class="fa-solid fa-download"></i> Download
           </a>
-          <button class="modal-close" onclick="closeModal('cv-modal')">&times;</button>
+          <button class="modal-close" aria-label="Close modal" onclick="closeModal('cv-modal')">&times;</button>
         </div>
       </div>
       <div class="modal-body cv-modal-body">
         <iframe src="assets/CV_V.Verma.pdf" width="100%" height="100%" frameborder="0"></iframe>
       </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal for Project Galleries -->
+  <div id="image-lightbox-modal" class="modal-overlay lightbox-overlay" role="dialog" aria-modal="true" aria-label="Project image preview" onclick="closeModalOutside(event, 'image-lightbox-modal')">
+    <div class="lightbox-container">
+      <button type="button" class="lightbox-close" aria-label="Close image preview" onclick="closeModal('image-lightbox-modal')">&times;</button>
+      <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous image">
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-img" src="" alt="" />
+        <figcaption class="lightbox-caption">
+          <span id="lightbox-caption-text"></span>
+          <span id="lightbox-counter" class="lightbox-counter"></span>
+        </figcaption>
+      </figure>
+      <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image">
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
     </div>
   </div>
 

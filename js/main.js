@@ -1,4 +1,4 @@
-import { setupMobileMenu, setupContactForm, openModal, closeModal, closeModalOutside } from './modules/ui.js';
+import { setupMobileMenu, setupModalAccessibility, setupContactForm, openModal, closeModal, closeModalOutside } from './modules/ui.js';
 import { loadScholarMetrics } from './modules/metrics.js';
 import { 
   filterItems, 
@@ -33,6 +33,7 @@ Object.assign(window, {
 // DOM Initialization
 document.addEventListener('DOMContentLoaded', () => {
   setupMobileMenu();
+  setupModalAccessibility();
   setupContactForm();
   handleHashNavigation();
 });

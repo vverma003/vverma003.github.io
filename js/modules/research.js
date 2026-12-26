@@ -1,5 +1,4 @@
 import {
-  initProjectSlideshows,
   loadProjectGalleries,
   PUBLICATION_MODULES,
   PROJECT_MODULES,
@@ -7,28 +6,38 @@ import {
 } from './publications.js';
 import { composeTabDocument } from './content-loader.js';
 
-let cachedPublicationsHTML = null;
-let cachedProjectsHTML = null;
+let cachedPublicationsDoc = null;
+let cachedProjectsDoc = null;
 
 export async function initResearchThemeView(themeKey) {
-  if (!cachedPublicationsHTML) {
-    await loadResearchSourceCache(
-      'tabs/publications.html',
-      'publications-list',
-      PUBLICATION_MODULES,
-      (html) => { cachedPublicationsHTML = html; },
-      'publications'
+  const tasks = [];
+
+  if (!cachedPublicationsDoc) {
+    tasks.push(
+      loadResearchSourceCache(
+        'tabs/publications.html',
+        'publications-list',
+        PUBLICATION_MODULES,
+        (doc) => { cachedPublicationsDoc = doc; },
+        'publications'
+      )
     );
   }
 
-  if (!cachedProjectsHTML) {
-    await loadResearchSourceCache(
-      'tabs/projects.html',
-      'projects-list',
-      PROJECT_MODULES,
-      (html) => { cachedProjectsHTML = html; },
-      'projects'
+  if (!cachedProjectsDoc) {
+    tasks.push(
+      loadResearchSourceCache(
+        'tabs/projects.html',
+        'projects-list',
+        PROJECT_MODULES,
+        (doc) => { cachedProjectsDoc = doc; },
+        'projects'
+      )
     );
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
   }
 
   renderThemeCards(themeKey);
@@ -38,10 +47,7 @@ async function loadResearchSourceCache(baseUrl, listId, moduleUrls, setCache, la
   try {
     const doc = await composeTabDocument(baseUrl, listId, moduleUrls);
     sortTabCards(doc, label);
-    if (listId === 'projects-list') {
-      await loadProjectGalleries(doc, false);
-    }
-    setCache(doc.documentElement.outerHTML);
+    setCache(doc);
   } catch (e) {
     console.error(`Error prefetching ${label}:`, e);
   }
@@ -58,8 +64,8 @@ export function filterResearchTheme(themeKey, evt) {
 }
 
 function renderThemeCards(themeKey) {
-  const pubDoc = new DOMParser().parseFromString(cachedPublicationsHTML || '', 'text/html');
-  const projDoc = new DOMParser().parseFromString(cachedProjectsHTML || '', 'text/html');
+  const pubDoc = cachedPublicationsDoc;
+  const projDoc = cachedProjectsDoc;
 
   const projectsGroup = document.getElementById('theme-projects-group');
   const projectsList = document.getElementById('theme-projects-list');
@@ -75,7 +81,9 @@ function renderThemeCards(themeKey) {
   journalsList.innerHTML = '';
   confsList.innerHTML = '';
 
-  const matchedProjects = projDoc.querySelectorAll(`.project-item[data-theme~="${themeKey}"]`);
+  const matchedProjects = projDoc
+    ? projDoc.querySelectorAll(`.project-item[data-theme~="${themeKey}"]`)
+    : [];
   if (matchedProjects.length > 0) {
     projectsGroup.style.display = 'block';
     matchedProjects.forEach((card) => {
@@ -83,12 +91,15 @@ function renderThemeCards(themeKey) {
       clone.style.display = 'block';
       projectsList.appendChild(clone);
     });
-    initProjectSlideshows(projectsList);
+    // Load galleries only for the currently visible projects, non-blocking
+    loadProjectGalleries(projectsList, true);
   } else {
     projectsGroup.style.display = 'none';
   }
 
-  const matchedJournals = pubDoc.querySelectorAll(`.journal-item[data-theme~="${themeKey}"]`);
+  const matchedJournals = pubDoc
+    ? pubDoc.querySelectorAll(`.journal-item[data-theme~="${themeKey}"]`)
+    : [];
   if (matchedJournals.length > 0) {
     journalsContainer.style.display = 'block';
     matchedJournals.forEach((card) => {
@@ -100,7 +111,9 @@ function renderThemeCards(themeKey) {
     journalsContainer.style.display = 'none';
   }
 
-  const matchedConfs = pubDoc.querySelectorAll(`.conf-item[data-theme~="${themeKey}"]`);
+  const matchedConfs = pubDoc
+    ? pubDoc.querySelectorAll(`.conf-item[data-theme~="${themeKey}"]`)
+    : [];
   if (matchedConfs.length > 0) {
     confsContainer.style.display = 'block';
     matchedConfs.forEach((card) => {

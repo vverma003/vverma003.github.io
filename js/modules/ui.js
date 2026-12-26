@@ -28,7 +28,11 @@ export function closeModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) {
     modal.style.display = 'none';
-    document.body.style.overflow = 'auto';
+    const anyOpen = Array.from(document.querySelectorAll('.modal-overlay'))
+      .some((m) => m.style.display === 'flex');
+    if (!anyOpen) {
+      document.body.style.overflow = '';
+    }
   }
 }
 
@@ -36,6 +40,69 @@ export function closeModalOutside(event, modalId) {
   if (event.target === document.getElementById(modalId)) {
     closeModal(modalId);
   }
+}
+
+let lightboxItems = [];
+let lightboxIndex = 0;
+
+function renderLightboxSlide() {
+  const img = document.getElementById('lightbox-img');
+  const caption = document.getElementById('lightbox-caption-text');
+  const counter = document.getElementById('lightbox-counter');
+  const prevBtn = document.getElementById('lightbox-prev');
+  const nextBtn = document.getElementById('lightbox-next');
+
+  if (!img || lightboxItems.length === 0) return;
+
+  const item = lightboxItems[lightboxIndex];
+  img.src = item.src;
+  img.alt = item.alt || item.caption || 'Project image';
+  if (caption) caption.textContent = item.caption || item.alt || '';
+  if (counter) {
+    counter.textContent = lightboxItems.length > 1 ? `${lightboxIndex + 1} / ${lightboxItems.length}` : '';
+  }
+
+  const showNav = lightboxItems.length > 1;
+  if (prevBtn) prevBtn.style.display = showNav ? 'flex' : 'none';
+  if (nextBtn) nextBtn.style.display = showNav ? 'flex' : 'none';
+}
+
+export function openLightbox(items, startIndex = 0) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  lightboxItems = items;
+  lightboxIndex = Math.max(0, Math.min(startIndex, items.length - 1));
+  renderLightboxSlide();
+  openModal('image-lightbox-modal');
+}
+
+function stepLightbox(delta) {
+  if (lightboxItems.length < 2) return;
+  lightboxIndex = (lightboxIndex + delta + lightboxItems.length) % lightboxItems.length;
+  renderLightboxSlide();
+}
+
+export function setupModalAccessibility() {
+  const prevBtn = document.getElementById('lightbox-prev');
+  const nextBtn = document.getElementById('lightbox-next');
+  if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepLightbox(-1); });
+  if (nextBtn) nextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepLightbox(1); });
+
+  document.addEventListener('keydown', (e) => {
+    const lightbox = document.getElementById('image-lightbox-modal');
+    const isLightboxOpen = lightbox && lightbox.style.display === 'flex';
+
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay').forEach((modal) => {
+        if (modal.style.display === 'flex') {
+          closeModal(modal.id);
+        }
+      });
+    } else if (isLightboxOpen && e.key === 'ArrowLeft') {
+      stepLightbox(-1);
+    } else if (isLightboxOpen && e.key === 'ArrowRight') {
+      stepLightbox(1);
+    }
+  });
 }
 
 export function setupContactForm() {
